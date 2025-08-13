@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Disposizione Immagini A4 con Trasparenza</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+    <style>
+        :root {
+            --primary-color: #00FFFF;
+            --background-color: #121212;
+            --text-color: #E0E0E0;
+            --sheet-background: #FFFFFF;
+            --sheet-text-color: #AAAAAA;
+            --font-family: 'Courier New', Courier, monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--background-color);
+            color: var(--text-color);
+            font-family: var(--font-family);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+
+        h1 {
+            color: var(--primary-color);
+            margin-bottom: 20px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            text-align: center;
+        }
+
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 30px;
+            width: 100%;
+            max-width: 900px;
+        }
+
+        .btn {
+            background-color: transparent;
+            border: 2px solid var(--primary-color);
+            color: var(--primary-color);
+            padding: 12px 25px;
+            font-family: var(--font-family);
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+        }
+
+        .btn:hover, .btn:focus {
+            background-color: var(--primary-color);
+            color: var(--background-color);
+            box-shadow: 0 0 15px var(--primary-color);
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .loader {
+            display: none;
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid var(--primary-color);
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        #a4-sheet {
+            width: 90%;
+            max-width: 210mm;
+            aspect-ratio: 210 / 297;
+            height: auto;
+            background-color: var(--sheet-background);
+            box-shadow: 0 0 15px rgba(0, 0, 0, 0.5);
+            display: flex;
+            padding: 2%;
+            gap: 1.5%;
+        }
+
+        .placeholder-text {
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.5rem;
+            color: var(--sheet-text-color);
+            text-align: center;
+        }
+
+        .column {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5%;
+        }
+
+        .column img {
+            width: 100%;
+            height: auto;
+            display: block;
+            object-fit: contain;
+            background-color: transparent;
+        }
+
+        .color-picker-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .color-picker-label {
+            color: var(--primary-color);
+            font-family: var(--font-family);
+            text-transform: uppercase;
+            font-size: 14px;
+        }
+
+        .color-picker {
+            width: 40px;
+            height: 40px;
+            border: 2px solid var(--primary-color);
+            cursor: pointer;
+            background-color: transparent;
+        }
+
+        .transparency-option {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            cursor: pointer;
+        }
+
+        .transparency-checkbox {
+            width: 16px;
+            height: 16px;
+            accent-color: var(--primary-color);
+        }
+
+        #print-preview {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.9);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            flex-direction: column;
+        }
+
+        #print-preview-content {
+            background-color: white;
+            max-width: 90%;
+            max-height: 90%;
+        }
+
+        #print-preview-close {
+            margin-top: 20px;
+            padding: 10px 20px;
+            background-color: var(--primary-color);
+            color: var(--background-color);
+            border: none;
+            cursor: pointer;
+            font-family: var(--font-family);
+            text-transform: uppercase;
+        }
+
+        #print-confirm {
+            margin-top: 10px;
+            padding: 10px 20px;
+            background-color: var(--primary-color);
+            color: var(--background-color);
+            border: none;
+            cursor: pointer;
+            font-family: var(--font-family);
+            text-transform: uppercase;
+        }
+
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #print-container, #print-container * {
+                visibility: visible;
+            }
+            #print-container {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 210mm;
+                height: 297mm;
+                margin: 0;
+                padding: 0;
+                background-color: transparent !important;
+            }
+            #print-container img {
+                width: 100%;
+                height: 100%;
+                object-fit: contain;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Image Layout A4 con Trasparenza</h1>
+
+    <div class="controls">
+        <label for="imageUpload" class="btn">Carica Immagini</label>
+        <input type="file" id="imageUpload" multiple accept="image/*">
+        
+        <div class="color-picker-container">
+            <span class="color-picker-label">Sfondo A4:</span>
+            <input type="color" class="color-picker" id="sheetColorPicker" value="#FFFFFF">
+            <div class="transparency-option">
+                <input type="checkbox" class="transparency-checkbox" id="sheetTransparency" checked>
+                <label for="sheetTransparency">Trasparente</label>
+            </div>
+        </div>
+        
+        <div class="color-picker-container">
+            <span class="color-picker-label">Sfondo PNG:</span>
+            <input type="color" class="color-picker" id="bgColorPicker" value="#121212">
+            <div class="transparency-option">
+                <input type="checkbox" class="transparency-checkbox" id="pngTransparency" checked>
+                <label for="pngTransparency">Trasparente</label>
+            </div>
+        </div>
+        
+        <button id="downloadPdfBtn" class="btn">Scarica PDF</button>
+        <button id="downloadPngBtn" class="btn">Scarica PNG</button>
+        <button id="printBtn" class="btn">Stampa</button>
+        <button id="resetBtn" class="btn">Reset</button>
+
+        <div class="loader" id="loader"></div>
+    </div>
+
+    <div id="a4-sheet">
+        <div class="placeholder-text" id="placeholder">Carica le immagini per iniziare</div>
+        <div class="column" id="left-column"></div>
+        <div class="column" id="center-column"></div>
+        <div class="column" id="right-column"></div>
+    </div>
+
+    <div id="print-preview">
+        <img id="print-preview-content" src="" alt="Anteprima di stampa">
+        <button id="print-preview-close">Chiudi anteprima</button>
+        <button id="print-confirm">Conferma e stampa</button>
+    </div>
+
+    <div id="print-container" style="display: none;"></div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const imageUpload = document.getElementById('imageUpload');
+            const leftColumn = document.getElementById('left-column');
+            const centerColumn = document.getElementById('center-column');
+            const rightColumn = document.getElementById('right-column');
+            const sheet = document.getElementById('a4-sheet');
+            const loader = document.getElementById('loader');
+            const placeholder = document.getElementById('placeholder');
+            const bgColorPicker = document.getElementById('bgColorPicker');
+            const sheetColorPicker = document.getElementById('sheetColorPicker');
+            const pngTransparency = document.getElementById('pngTransparency');
+            const sheetTransparency = document.getElementById('sheetTransparency');
+            const printPreview = document.getElementById('print-preview');
+            const printPreviewContent = document.getElementById('print-preview-content');
+            const printPreviewClose = document.getElementById('print-preview-close');
+            const printConfirm = document.getElementById('print-confirm');
+            const printContainer = document.getElementById('print-container');
+            const downloadPdfBtn = document.getElementById('downloadPdfBtn');
+            const downloadPngBtn = document.getElementById('downloadPngBtn');
+            const printBtn = document.getElementById('printBtn');
+            const resetBtn = document.getElementById('resetBtn');
+
+            // Variabili per memorizzare i colori scelti
+            let selectedBgColor = '#121212';
+            let selectedSheetColor = '#FFFFFF';
+            let currentPrintImage = '';
+            let usePngTransparency = true;
+            let useSheetTransparency = true;
+
+            // Inizializza con sfondo trasparente
+            sheet.style.backgroundColor = 'transparent';
+
+            // Gestione della trasparenza per le immagini PNG
+            pngTransparency.addEventListener('change', (e) => {
+                usePngTransparency = e.target.checked;
+                updateImageBackgrounds();
+            });
+
+            // Gestione della trasparenza per il foglio A4
+            sheetTransparency.addEventListener('change', (e) => {
+                useSheetTransparency = e.target.checked;
+                sheet.style.backgroundColor = useSheetTransparency ? 'transparent' : selectedSheetColor;
+            });
+
+            // Gestione del cambio colore di sfondo per le immagini PNG
+            bgColorPicker.addEventListener('input', (e) => {
+                selectedBgColor = e.target.value;
+                if (!usePngTransparency) {
+                    updateImageBackgrounds();
+                }
+            });
+
+            // Gestione del cambio colore del foglio A4
+            sheetColorPicker.addEventListener('input', (e) => {
+                selectedSheetColor = e.target.value;
+                if (!useSheetTransparency) {
+                    sheet.style.backgroundColor = selectedSheetColor;
+                }
+            });
+
+            // Funzione per aggiornare gli sfondi delle immagini PNG
+            function updateImageBackgrounds() {
+                const images = document.querySelectorAll('.column img');
+                images.forEach(img => {
+                    if (img.src.includes('.png') || img.src.includes('data:image/png')) {
+                        img.style.backgroundColor = usePngTransparency ? 'transparent' : selectedBgColor;
+                    }
+                });
+            }
+
+            // Gestione del caricamento immagini
+            imageUpload.addEventListener('change', (event) => {
+                clearColumns();
+                
+                const files = event.target.files;
+                if (files.length === 0) {
+                    placeholder.style.display = 'flex';
+                    return;
+                }
+
+                placeholder.style.display = 'none';
+                const imageFiles = Array.from(files);
+
+                imageFiles.forEach((file, index) => {
+                    const reader = new FileReader();
+                    
+                    reader.onload = (e) => {
+                        const img = document.createElement('img');
+                        img.src = e.target.result;
+
+                        if (file.type === 'image/png') {
+                            img.style.backgroundColor = usePngTransparency ? 'transparent' : selectedBgColor;
+                        }
+
+                        const columnIndex = index % 3;
+                        if (columnIndex === 0) {
+                            leftColumn.appendChild(img);
+                        } else if (columnIndex === 1) {
+                            centerColumn.appendChild(img);
+                        } else {
+                            rightColumn.appendChild(img);
+                        }
+                    };
+                    
+                    reader.readAsDataURL(file);
+                });
+            });
+
+            function hasImages() {
+                return leftColumn.childElementCount > 0 || centerColumn.childElementCount > 0 || rightColumn.childElementCount > 0;
+            }
+
+            function clearColumns() {
+                leftColumn.innerHTML = '';
+                centerColumn.innerHTML = '';
+                rightColumn.innerHTML = '';
+                placeholder.style.display = 'flex';
+            }
+
+            function showLoader(show) {
+                loader.style.display = show ? 'block' : 'none';
+            }
+
+            // Funzione per catturare lo snapshot
+            async function captureSnapshot() {
+                showLoader(true);
+                try {
+                    const canvas = await html2canvas(sheet, {
+                        scale: 2,
+                        useCORS: true,
+                        logging: false,
+                        backgroundColor: useSheetTransparency ? null : selectedSheetColor,
+                        onclone: (document) => {
+                            document.getElementById('placeholder').style.display = 'none';
+                            document.getElementById('a4-sheet').style.backgroundColor = 
+                                useSheetTransparency ? 'transparent' : selectedSheetColor;
+                            const images = document.querySelectorAll('.column img');
+                            images.forEach(img => {
+                                if (img.src.includes('.png') || img.src.includes('data:image/png')) {
+                                    img.style.backgroundColor = usePngTransparency ? 'transparent' : selectedBgColor;
+                                }
+                            });
+                        }
+                    });
+                    return canvas.toDataURL('image/png');
+                } catch (error) {
+                    console.error("Errore durante la cattura:", error);
+                    throw error;
+                } finally {
+                    showLoader(false);
+                }
+            }
+
+            // Funzione per generare output (PDF o PNG)
+            async function generateOutput(format) {
+                if (!hasImages()) {
+                    alert("Per favore, carica almeno un'immagine prima di scaricare.");
+                    return;
+                }
+                
+                try {
+                    const snapshot = await captureSnapshot();
+                    
+                    if (format === 'pdf') {
+                        const { jsPDF } = window.jspdf;
+                        const pdf = new jsPDF('p', 'mm', 'a4');
+                        const pdfWidth = pdf.internal.pageSize.getWidth();
+                        const pdfHeight = pdf.internal.pageSize.getHeight();
+                        pdf.addImage(snapshot, 'PNG', 0, 0, pdfWidth, pdfHeight);
+                        pdf.save('layout_immagini_A4.pdf');
+                    } else if (format === 'png') {
+                        if (useSheetTransparency || usePngTransparency) {
+                            alert("Stai salvando un PNG con trasparenza. Lo sfondo trasparente sarà preservato.");
+                        }
+                        const link = document.createElement('a');
+                        link.download = 'layout_immagini_A4.png';
+                        link.href = snapshot;
+                        link.click();
+                    }
+                } catch (error) {
+                    alert("Si è verificato un errore. Prova con altre immagini o ricarica la pagina.");
+                }
+            }
+
+            // Funzione per mostrare l'anteprima di stampa
+            async function showPrintPreview() {
+                if (!hasImages()) {
+                    alert("Per favore, carica almeno un'immagine prima di stampare.");
+                    return;
+                }
+                
+                try {
+                    const snapshot = await captureSnapshot();
+                    currentPrintImage = snapshot;
+                    printPreviewContent.src = snapshot;
+                    printPreview.style.display = 'flex';
+                } catch (error) {
+                    alert("Si è verificato un errore durante la creazione dell'anteprima.");
+                }
+            }
+
+            // Nuova funzione per eseguire la stampa
+            async function executePrint() {
+                if (!currentPrintImage) {
+                    alert("Nessuna immagine da stampare. Genera prima l'anteprima.");
+                    return;
+                }
+
+                // Creiamo un iframe per la stampa
+                const iframe = document.createElement('iframe');
+                iframe.style.position = 'absolute';
+                iframe.style.width = '210mm';
+                iframe.style.height = '297mm';
+                iframe.style.left = '-9999px';
+                iframe.style.top = '0';
+                iframe.style.border = 'none';
+                
+                document.body.appendChild(iframe);
+                
+                const iframeDoc = iframe.contentDocument || iframe.contentWindow.document;
+                
+                // Creiamo il contenuto HTML per l'iframe
+                iframeDoc.open();
+                iframeDoc.write(`
+                    <!DOCTYPE html>
+                    <html>
+                    <head>
+                        <style>
+                            @page {
+                                size: A4;
+                                margin: 0;
+                            }
+                            body {
+                                margin: 0;
+                                padding: 0;
+                            }
+                            img {
+                                width: 210mm;
+                                height: 297mm;
+                                object-fit: contain;
+                                display: block;
+                            }
+                        </style>
+                    </head>
+                    <body>
+                        <img src="${currentPrintImage}" />
+                    </body>
+                    </html>
+                `);
+                iframeDoc.close();
+
+                // Attendiamo che l'iframe sia pronto
+                iframe.onload = function() {
+                    // Eseguiamo la stampa
+                    iframe.contentWindow.focus();
+                    iframe.contentWindow.print();
+                    
+                    // Rimuoviamo l'iframe dopo la stampa
+                    setTimeout(() => {
+                        document.body.removeChild(iframe);
+                    }, 1000);
+                };
+            }
+
+            // Event Listeners
+            downloadPdfBtn.addEventListener('click', () => generateOutput('pdf'));
+            downloadPngBtn.addEventListener('click', () => generateOutput('png'));
+            printBtn.addEventListener('click', showPrintPreview);
+            printPreviewClose.addEventListener('click', () => {
+                printPreview.style.display = 'none';
+            });
+            printConfirm.addEventListener('click', executePrint);
+            resetBtn.addEventListener('click', () => {
+                window.location.reload();
+            });
+
+            // Chiudi l'anteprima con ESC
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && printPreview.style.display === 'flex') {
+                    printPreview.style.display = 'none';
+                }
+            });
+        });
+    </script>
+</body>
+</html>
